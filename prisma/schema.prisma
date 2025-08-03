@@ -1,0 +1,219 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enum定義
+enum NovelStatus {
+  ONGOING
+  COMPLETED
+}
+
+enum NovelType {
+  SHORT_STORY
+  MEDIUM_STORY
+  LONG_STORY
+}
+
+enum TagCategory {
+  GENRE
+  KEYWORD
+  OTHER
+}
+
+enum NotificationCategory {
+  SYSTEM
+  UPDATE
+  FOLLOW
+  COMMENT
+  OTHER
+}
+
+enum RankingType {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum RankingCategory {
+  VIEWS
+  BOOKMARKS
+  RATING
+}
+
+// ユーザーモデル
+model User {
+  id            BigInt     @id @default(autoincrement())
+  username      String     @unique @db.VarChar(50)
+  email         String     @unique @db.VarChar(255)
+  passwordHash  String     @map("password_hash") @db.VarChar(255)
+  displayName   String?    @map("display_name") @db.VarChar(50)
+  profile       String?    @db.Text
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+  lastLoginAt   DateTime?  @map("last_login_at")
+
+  // リレーション
+  novels        Novel[]
+  bookmarks     Bookmark[]
+  ratings       Rating[]
+  novelViews    NovelView[]
+
+  @@map("users")
+}
+
+// 小説モデル
+model Novel {
+  id             BigInt      @id @default(autoincrement())
+  userId         BigInt      @map("user_id")
+  title          String      @db.VarChar(100)
+  description    String?     @db.Text
+  coverUrl       String?     @map("cover_url") @db.VarChar(255)
+  status         NovelStatus
+  type           NovelType
+  viewsCount     Int         @default(0) @map("views_count")
+  bookmarksCount Int         @default(0) @map("bookmarks_count")
+  ratingAvg      Decimal?    @map("rating_avg") @db.Decimal(3, 2)
+  ratingsCount   Int         @default(0) @map("ratings_count")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+  lastChapterAt  DateTime?   @map("last_chapter_at")
+
+  // リレーション
+  author         User        @relation(fields: [userId], references: [id])
+  chapters       Chapter[]
+  novelTags      NovelTag[]
+  bookmarks      Bookmark[]
+  ratings        Rating[]
+  views          NovelView[]
+  rankings       Ranking[]
+
+  @@map("novels")
+}
+
+// チャプターモデル
+model Chapter {
+  id         BigInt    @id @default(autoincrement())
+  novelId    BigInt    @map("novel_id")
+  title      String    @db.VarChar(100)
+  content    String    @db.Text
+  number     Int
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  // リレーション
+  novel      Novel     @relation(fields: [novelId], references: [id])
+
+  @@map("chapters")
+}
+
+// タグモデル
+model Tag {
+  id          BigInt      @id @default(autoincrement())
+  name        String      @unique @db.VarChar(30)
+  category    TagCategory
+  novelsCount Int         @default(0) @map("novels_count")
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  // リレーション
+  novelTags   NovelTag[]
+
+  @@map("tags")
+}
+
+// 小説-タグ中間テーブル
+model NovelTag {
+  novelId   BigInt   @map("novel_id")
+  tagId     BigInt   @map("tag_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // リレーション
+  novel     Novel    @relation(fields: [novelId], references: [id])
+  tag       Tag      @relation(fields: [tagId], references: [id])
+
+  @@id([novelId, tagId])
+  @@map("novel_tags")
+}
+
+// ブックマークモデル
+model Bookmark {
+  userId    BigInt   @map("user_id")
+  novelId   BigInt   @map("novel_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // リレーション
+  user      User     @relation(fields: [userId], references: [id])
+  novel     Novel    @relation(fields: [novelId], references: [id])
+
+  @@id([userId, novelId])
+  @@map("bookmarks")
+}
+
+// 評価モデル
+model Rating {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  novelId   BigInt   @map("novel_id")
+  score     Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // リレーション
+  user      User     @relation(fields: [userId], references: [id])
+  novel     Novel    @relation(fields: [novelId], references: [id])
+
+  @@unique([userId, novelId])
+  @@map("ratings")
+}
+
+// お知らせモデル
+model Notification {
+  id          BigInt               @id @default(autoincrement())
+  category    NotificationCategory
+  title       String               @db.VarChar(100)
+  content     String               @db.Text
+  link        String?              @db.VarChar(255)
+  publishedAt DateTime             @map("published_at")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+
+  @@map("notifications")
+}
+
+// 小説閲覧履歴モデル
+model NovelView {
+  id        BigInt   @id @default(autoincrement())
+  novelId   BigInt   @map("novel_id")
+  userId    BigInt?  @map("user_id")
+  ipAddress String   @map("ip_address") @db.VarChar(45)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // リレーション
+  novel     Novel    @relation(fields: [novelId], references: [id])
+  user      User?    @relation(fields: [userId], references: [id])
+
+  @@map("novel_views")
+}
+
+// ランキングモデル
+model Ranking {
+  id           BigInt          @id @default(autoincrement())
+  novelId      BigInt          @map("novel_id")
+  type         RankingType
+  category     RankingCategory
+  rank         Int
+  score        Int
+  calculatedAt DateTime        @map("calculated_at")
+
+  // リレーション
+  novel        Novel           @relation(fields: [novelId], references: [id])
+
+  @@map("rankings")
+}
