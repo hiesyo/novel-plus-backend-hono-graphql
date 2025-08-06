@@ -5,6 +5,7 @@ import { createYoga } from "graphql-yoga";
 import { typeDefs } from "@/graphql/types";
 import { resolvers } from "@/graphql/resolvers";
 import { authMiddleware } from "@/middleware/auth";
+import { novelRoutes } from "@/routes/novels";
 import "dotenv/config";
 
 const app = new Hono();
@@ -51,6 +52,9 @@ const yoga = createYoga({
   introspection: process.env.GRAPHQL_INTROSPECTION === "true",
 });
 
+// REST APIルート
+app.route("/api/v1/novel", novelRoutes);
+
 // GraphQLエンドポイント
 app.all("/graphql", async (c) => {
   const response = await yoga.handleRequest(c.req.raw, {});
@@ -68,9 +72,13 @@ app.get("/health", (c) => {
 // ルートエンドポイント
 app.get("/", (c) => {
   return c.json({
-    message: "Novel Plus Backend API with GraphQL",
+    message: "Novel Plus Backend API with GraphQL & REST",
     endpoints: {
       graphql: "/graphql",
+      rest: {
+        novels: "/api/v1/novel/list",
+        novel_detail: "/api/v1/novel/:id"
+      },
       health: "/health",
     },
     version: "1.0.0",
@@ -89,6 +97,7 @@ serve(
   (info) => {
     console.log(`🚀 Server running at http://localhost:${info.port}`);
     console.log(`📊 GraphQL endpoint: http://localhost:${info.port}/graphql`);
+    console.log(`📚 REST API novels: http://localhost:${info.port}/api/v1/novel/list`);
     if (process.env.NODE_ENV === "development") {
       console.log(
         `🎮 GraphQL Playground: http://localhost:${info.port}/graphql`
