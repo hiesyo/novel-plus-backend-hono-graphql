@@ -1,11 +1,10 @@
 import { serve } from "@hono/node-server";
-import { Hono } from "hono";
+import { Hono, Context } from "hono";
 import { cors } from "hono/cors";
-import { createYoga } from "graphql-yoga";
+import { createYoga, createSchema } from "graphql-yoga";
 import { typeDefs } from "@/graphql/types";
 import { resolvers } from "@/graphql/resolvers";
 import { authMiddleware } from "@/middleware/auth";
-import { novelRoutes } from "@/routes/novels";
 import "dotenv/config";
 
 const app = new Hono();
@@ -19,45 +18,79 @@ app.use(
   })
 );
 
-// 認証ミドルウェア
-app.use("*", authMiddleware);
+// 認証ミドルウェア（GraphQL専用に限定）
+app.use("/graphql", authMiddleware);
+
+// デフォルトクエリを定義
+const defaultQuery = `# 小説一覧を取得する基本クエリ
+query GetNovels {
+  novels(limit: 10, sort: "updated_at", order: "desc") {
+    id
+    title
+    description
+    status
+    type
+    viewsCount
+    bookmarksCount
+    ratingAvg
+    createdAt
+    author {
+      username
+      displayName
+    }
+    tags {
+      name
+      category
+    }
+  }
+}
+
+# 人気小説を取得
+query GetPopularNovels {
+  popularNovels(limit: 5) {
+    id
+    title
+    viewsCount
+    bookmarksCount
+    ratingAvg
+    author {
+      username
+    }
+  }
+}
+
+# モックデータを作成（初回テスト用）
+mutation CreateMockData {
+  createMockData {
+    success
+    message
+    data
+  }
+}`;
 
 // GraphQL Yoga設定
 const yoga = createYoga({
-  schema: {
+  schema: createSchema({
     typeDefs,
     resolvers,
-  } as any,
-  context: ({ request }) => {
-    // Honoのコンテキストからユーザー情報を取得
-    const authHeader = request.headers.get("Authorization");
-    let userId: bigint | undefined;
-
-    if (authHeader?.startsWith("Bearer ")) {
-      const token = authHeader.substring(7);
-      try {
-        const jwt = require("jsonwebtoken");
-        const decoded = jwt.verify(token, process.env.JWT_SECRET!) as {
-          userId: string;
-        };
-        userId = BigInt(decoded.userId);
-      } catch (error) {
-        // Token is invalid, userId remains undefined
-      }
-    }
-
+  }),
+  // HonoのContextをGraphQLのContextに渡す
+  context: (initialContext: { honoContext: Context }) => {
+    const userId = initialContext.honoContext.get("userId") as
+      | bigint
+      | undefined;
     return { userId };
   },
-  graphiql: process.env.NODE_ENV === "development",
-  introspection: process.env.GRAPHQL_INTROSPECTION === "true",
+  graphiql: {
+    defaultQuery,
+    title: 'Novel Plus GraphQL API',
+  },
+  introspection: true,
 });
 
-// REST APIルート
-app.route("/api/v1/novel", novelRoutes);
-
-// GraphQLエンドポイント
+// GraphQLエンドポイント（メイン機能）
 app.all("/graphql", async (c) => {
-  const response = await yoga.handleRequest(c.req.raw, {});
+  const response = await yoga.handleRequest(c.req.raw, { honoContext: c });
   return new Response(response.body, {
     status: response.status,
     headers: response.headers,
@@ -72,22 +105,19 @@ app.get("/health", (c) => {
 // ルートエンドポイント
 app.get("/", (c) => {
   return c.json({
-    message: "Novel Plus Backend API with GraphQL & REST",
+    message: "Novel Plus Backend API - GraphQL Only",
     endpoints: {
       graphql: "/graphql",
-      rest: {
-        novels: "/api/v1/novel/list",
-        novel_detail: "/api/v1/novel/:id"
-      },
       health: "/health",
     },
     version: "1.0.0",
+    note: "This API uses GraphQL for all data operations. Visit /graphql for the GraphiQL interface.",
   });
 });
 
 const port = parseInt(process.env.PORT || "8080");
 
-console.log(`Starting server on port ${port}`);
+console.log(`Starting GraphQL-only server on port ${port}`);
 
 serve(
   {
@@ -97,11 +127,11 @@ serve(
   (info) => {
     console.log(`🚀 Server running at http://localhost:${info.port}`);
     console.log(`📊 GraphQL endpoint: http://localhost:${info.port}/graphql`);
-    console.log(`📚 REST API novels: http://localhost:${info.port}/api/v1/novel/list`);
     if (process.env.NODE_ENV === "development") {
       console.log(
         `🎮 GraphQL Playground: http://localhost:${info.port}/graphql`
       );
     }
+    console.log(`💡 All operations use GraphQL - no REST endpoints`);
   }
 );

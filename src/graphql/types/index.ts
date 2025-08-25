@@ -173,6 +173,42 @@ export const typeDefs = `
     user: User!
   }
 
+  type MockDataResponse {
+    success: Boolean!
+    message: String!
+    data: MockDataResult
+  }
+
+  type MockDataResult {
+    tags: [MockTag!]
+    user: MockUser
+  }
+
+  type MockTag {
+    id: String!
+    name: String!
+  }
+
+  type MockUser {
+    id: String!
+    username: String!
+    email: String!
+  }
+
+  type NovelPaginationResult {
+    novels: [Novel!]!
+    pagination: PaginationInfo!
+  }
+
+  type PaginationInfo {
+    currentPage: Int!
+    perPage: Int!
+    totalCount: Int!
+    totalPages: Int!
+    hasNext: Boolean!
+    hasPrev: Boolean!
+  }
+
   type Query {
     # User queries
     users: [User!]!
@@ -183,11 +219,26 @@ export const typeDefs = `
     novels(
       limit: Int = 20
       offset: Int = 0
+      page: Int = 1
       status: NovelStatus
       type: NovelType
       tagIds: [BigInt!]
       search: String
+      tag: String
+      sort: String = "updated_at"
+      order: String = "desc"
     ): [Novel!]!
+    
+    novelsWithPagination(
+      page: Int = 1
+      limit: Int = 10
+      status: NovelStatus
+      type: NovelType
+      tag: String
+      sort: String = "updated_at"
+      order: String = "desc"
+    ): NovelPaginationResult!
+    
     novel(id: BigInt!): Novel
     popularNovels(limit: Int = 10): [Novel!]!
     recentNovels(limit: Int = 10): [Novel!]!
@@ -213,6 +264,10 @@ export const typeDefs = `
   }
 
   type Mutation {
+    # Development/Test mutations
+    createMockData: MockDataResponse!
+    createSimpleNovel(title: String!, description: String): Novel!
+
     # Auth mutations
     register(input: UserCreateInput!): AuthResponse!
     login(input: LoginInput!): AuthResponse!
