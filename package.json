@@ -16,25 +16,32 @@
     "lint": "eslint src --ext .ts,.tsx",
     "lint:fix": "eslint src --ext .ts,.tsx --fix"
   },
-  "keywords": ["hono", "prisma", "graphql", "novel", "backend"],
+  "keywords": [
+    "hono",
+    "prisma",
+    "graphql",
+    "novel",
+    "backend"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "@graphql-tools/merge": "^9.1.1",
     "@hono/node-server": "^1.12.2",
     "@prisma/client": "^5.22.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
     "graphql": "^16.9.0",
     "graphql-yoga": "^5.7.0",
     "hono": "^4.6.3",
-    "jsonwebtoken": "^9.0.2",
-    "bcryptjs": "^2.4.3",
-    "dotenv": "^16.4.5",
-    "cors": "^2.8.5"
+    "jsonwebtoken": "^9.0.2"
   },
   "devDependencies": {
-    "@types/node": "^22.7.4",
-    "@types/jsonwebtoken": "^9.0.7",
     "@types/bcryptjs": "^2.4.6",
     "@types/cors": "^2.8.17",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",
     "eslint": "^9.11.1",

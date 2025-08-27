@@ -5,6 +5,7 @@ import { createYoga, createSchema } from "graphql-yoga";
 import { typeDefs } from "@/graphql/types";
 import { resolvers } from "@/graphql/resolvers";
 import { authMiddleware } from "@/middleware/auth";
+import { GraphQLContext } from "@/graphql/context";
 import "dotenv/config";
 
 const app = new Hono();
@@ -69,23 +70,29 @@ mutation CreateMockData {
 }`;
 
 // GraphQL Yoga設定
-const yoga = createYoga({
+const yoga = createYoga<
+  { honoContext: Context },  // Server context type
+  GraphQLContext             // User context type
+>({
   schema: createSchema({
     typeDefs,
     resolvers,
   }),
   // HonoのContextをGraphQLのContextに渡す
-  context: (initialContext: { honoContext: Context }) => {
+  context: (initialContext): GraphQLContext => {
     const userId = initialContext.honoContext.get("userId") as
       | bigint
       | undefined;
-    return { userId };
+    return { 
+      honoContext: initialContext.honoContext,
+      userId: userId?.toString() // stringに変換
+    };
   },
-  graphiql: {
+  // 開発環境でのみGraphiQLを有効化
+  graphiql: process.env.NODE_ENV !== 'production' ? {
     defaultQuery,
     title: 'Novel Plus GraphQL API',
-  },
-  introspection: true,
+  } : false,
 });
 
 // GraphQLエンドポイント（メイン機能）
